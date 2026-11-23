@@ -12,8 +12,8 @@ export function ArticleList({
   showSaveByUrl = false,
   editableTitle = false,
   // refreshableSummary = false,
-  showRssFetchControls = false,
-  onRefreshArticles,
+  //showRssFetchControls = false,
+  //onRefreshArticles,
 }: {
   articlesData: ResponseArticle[];
   onArticleUpdated: (article: ResponseArticle) => void;
@@ -37,79 +37,79 @@ export function ArticleList({
   // );
 
   // RSS取得・AIパイプライン用ステート
-  const [isFetchingRss, setIsFetchingRss] = useState(false);
-  const [isRunningPipeline, setIsRunningPipeline] = useState(false);
-  const [pipelineMessage, setPipelineMessage] = useState<{
-    type: "success" | "error" | "warning";
-    text: string;
-  } | null>(null);
+  // const [isFetchingRss, setIsFetchingRss] = useState(false);
+  // const [isRunningPipeline, setIsRunningPipeline] = useState(false);
+  // const [pipelineMessage, setPipelineMessage] = useState<{
+  //   type: "success" | "error" | "warning";
+  //   text: string;
+  // } | null>(null);
 
-  const handleFetchRss = async () => {
-    setIsFetchingRss(true);
-    setError(null);
-    setPipelineMessage(null);
-    try {
-      const response = await fetch(`${API_URL}/api/fetch-rss`, {
-        method: "POST",
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          data.detail || data.message || "RSSの取得に失敗しました。",
-        );
-      }
-      setPipelineMessage({
-        type: "success",
-        text:
-          data.message ||
-          `${data.count ?? 0}件の新着記事を取得・保存しました！`,
-      });
-      if (onRefreshArticles) {
-        await onRefreshArticles();
-      }
-    } catch (err) {
-      setPipelineMessage({
-        type: "error",
-        text: err instanceof Error ? err.message : "RSSの取得に失敗しました。",
-      });
-    } finally {
-      setIsFetchingRss(false);
-    }
-  };
+  // const handleFetchRss = async () => {
+  //   //setIsFetchingRss(true);
+  //   setError(null);
+  //   //setPipelineMessage(null);
+  //   try {
+  //     const response = await fetch(`${API_URL}/api/fetch-rss`, {
+  //       method: "POST",
+  //     });
+  //     const data = await response.json();
+  //     if (!response.ok) {
+  //       throw new Error(
+  //         data.detail || data.message || "RSSの取得に失敗しました。",
+  //       );
+  //     }
+  //     // setPipelineMessage({
+  //     //   type: "success",
+  //     //   text:
+  //     //     data.message ||
+  //     //     `${data.count ?? 0}件の新着記事を取得・保存しました！`,
+  //     // });
+  //     if (onRefreshArticles) {
+  //       await onRefreshArticles();
+  //     }
+  //   } catch (err) {
+  //     // setPipelineMessage({
+  //     //   type: "error",
+  //     //   text: err instanceof Error ? err.message : "RSSの取得に失敗しました。",
+  //     // });
+  //   } finally {
+  //     //setIsFetchingRss(false);
+  //   }
+  // };
 
-  const handleRunPipeline = async () => {
-    setIsRunningPipeline(true);
-    setError(null);
-    setPipelineMessage(null);
-    try {
-      const response = await fetch(`${API_URL}/api/run-pipeline`, {
-        method: "POST",
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          data.detail || data.message || "パイプラインの実行に失敗しました。",
-        );
-      }
-      setPipelineMessage({
-        type: data.status === "warning" ? "warning" : "success",
-        text: data.message || "RSS取得とAI要約が完了しました！",
-      });
-      if (onRefreshArticles) {
-        await onRefreshArticles();
-      }
-    } catch (err) {
-      setPipelineMessage({
-        type: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : "パイプラインの実行に失敗しました。",
-      });
-    } finally {
-      setIsRunningPipeline(false);
-    }
-  };
+  // const handleRunPipeline = async () => {
+  //   //setIsRunningPipeline(true);
+  //   setError(null);
+  //   //setPipelineMessage(null);
+  //   try {
+  //     const response = await fetch(`${API_URL}/api/run-pipeline`, {
+  //       method: "POST",
+  //     });
+  //     const data = await response.json();
+  //     if (!response.ok) {
+  //       throw new Error(
+  //         data.detail || data.message || "パイプラインの実行に失敗しました。",
+  //       );
+  //     }
+  //     setPipelineMessage({
+  //       type: data.status === "warning" ? "warning" : "success",
+  //       text: data.message || "RSS取得とAI要約が完了しました！",
+  //     });
+  //     if (onRefreshArticles) {
+  //       await onRefreshArticles();
+  //     }
+  //   } catch (err) {
+  //     setPipelineMessage({
+  //       type: "error",
+  //       text:
+  //         err instanceof Error
+  //           ? err.message
+  //           : "パイプラインの実行に失敗しました。",
+  //     });
+  //   } finally {
+  //     setIsRunningPipeline(false);
+  //   }
+  // };
 
   // const refreshArticleSummary = async (article: ResponseArticle) => {
   //   setRefreshingSummaryId(article.id);

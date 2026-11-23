@@ -1,4 +1,3 @@
-import React from "react";
 import { createClient, type User } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 // 環境変数などからSupabaseクライアントを初期化

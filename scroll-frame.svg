@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#f4f4f4"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <linearGradient id="roll" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#fff"/><stop offset=".35" stop-color="#ddd"/><stop offset=".7" stop-color="#fff"/><stop offset="1" stop-color="#aaa"/></linearGradient>
+    <filter id="shadow" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".35"/></filter>
+  </defs>
+  <g filter="url(#shadow)" stroke="#111" stroke-width="9" stroke-linejoin="round">
+    <path d="M106 116 Q106 90 140 90 H884 Q914 90 914 116 V396 Q914 420 884 420 H140 Q106 420 106 396 Z" fill="url(#paper)"/>
+    <path d="M112 116 Q112 91 144 91 H188 V419 H144 Q112 419 112 394 Z" fill="url(#roll)"/>
+    <path d="M836 91 H876 Q908 91 908 116 V394 Q908 419 876 419 H836 Z" fill="url(#roll)"/>
+    <path d="M111 117 Q148 99 188 115 V395 Q148 411 111 393 Z" fill="none" stroke-width="5"/>
+    <path d="M836 115 Q876 99 909 117 V393 Q876 411 836 395 Z" fill="none" stroke-width="5"/>
+    <path d="M151 91 V419 M873 91 V419" fill="none" stroke="#777" stroke-width="3"/>
+    <path d="M112 121 Q146 132 188 119 M112 389 Q146 378 188 391 M836 119 Q875 132 908 121 M836 391 Q875 378 908 389" fill="none" stroke="#aaa" stroke-width="3"/>
+  </g>
+  <g fill="#111" opacity=".82"><path d="M222 106h42v5h-42zM760 399h50v5h-50z"/></g>
+</svg>
