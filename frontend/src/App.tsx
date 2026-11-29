@@ -5,6 +5,7 @@ import SideBar from "./components/Sidebar";
 import { QiitaSearch } from "./components/QiitaSearch";
 import { VectorSearch } from "./components/VectorSearch";
 import { Header } from "./components/Header";
+import { supabase } from "./lib/supabase";
 const API_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
@@ -50,12 +51,30 @@ function App() {
   };
   const fetchImportantArticles = async () => {
     try {
-      const response = await fetch(`${API_URL}/api/articles/important`);
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.access_token) {
+        throw new Error("ログインセッションが見つかりません");
+      }
+
+      const response = await fetch(`${API_URL}/api/articles/important`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
       if (!response.ok) {
         throw new Error("記事の取得に失敗しました");
       }
+
       const data = await response.json();
       // FastAPIが { count: number, articles: ResponseArticle[] } の形で返す前提
+      console.log("important response:", data);
+      console.log(session.user.id);
       setImportantArticlesData(data.articles);
     } catch (error) {
       console.error("Fetch error:", error);

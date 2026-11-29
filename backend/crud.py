@@ -2,8 +2,15 @@
 from typing import List, Dict, Set, Any
 from database import supabase_anon,supabase_admin
 from fastapi import Header, HTTPException
+from datetime import datetime, timezone
 
 
+from dataclasses import dataclass
+from fastapi import Depends, HTTPException, Header
+from supabase import Client
+from database import supabase_anon, create_user_supabase_client
+
+    
 def get_all_urls() -> Set[str]:
     """
     Supabaseの `articles` テーブルに保存されている全記事のURLを取得する。
@@ -49,9 +56,11 @@ def get_article_by_id(article_id: int) -> Dict[str, Any] | None:
     return response.data
 
 
-def save_article_url_as_important(url: str, title: str) -> Dict[str, Any]:
+def save_article_url_as_important(user_id: str, url: str, title: str) -> Dict[str, Any]:
     """Save a user-provided HTTPS URL to the important articles list."""
-    article_fields = "id, title, url, summary, save_type, user_note, created_at"
+    article_fields = "id, title, url, summary, created_at"
+
+    # 1. articles テーブルに同じ URL がすでにあるか確認
     lookup = (
         supabase_anon.table("articles")
         .select(article_fields)
@@ -60,47 +69,46 @@ def save_article_url_as_important(url: str, title: str) -> Dict[str, Any]:
         .execute()
     )
     existing_rows = getattr(lookup, "data", None) or []
-    existing = existing_rows[0] if existing_rows else None
 
-    if existing:
-        (
+    if existing_rows:
+        article = existing_rows[0]
+    else:
+        # なければ articles に記事マスターを新規作成して id を取得
+        inserted = (
             supabase_anon.table("articles")
-            .update({"save_type": "important"})
-            .eq("id", existing["id"])
+            .insert({"url": url, "title": title})
             .execute()
         )
-        refreshed = (
-            supabase_anon.table("articles")
-            .select(article_fields)
-            .eq("id", existing["id"])
-            .limit(1)
-            .execute()
-        )
-        rows = getattr(refreshed, "data", None) or []
-        return rows[0] if rows else {**existing, "save_type": "important"}
+        inserted_rows = getattr(inserted, "data", None) or []
+        if not inserted_rows:
+            raise RuntimeError("記事マスターを保存できませんでした")
+        article = inserted_rows[0]
 
-    (
-        supabase_anon.table("articles")
-        .insert({
-            "title": title,
-            "url": url,
-            "summary": "",
-            "save_type": "important",
-        })
+    # 2. user_articles に (user_id, article_id) で upsert（存在すれば更新、なければ挿入）
+    now_iso = datetime.now(timezone.utc).isoformat()
+    user_article_res = (
+        supabase_anon.table("user_articles")
+        .upsert(
+            {
+                "user_id": user_id,
+                "article_id": article["id"],
+                "status": "important",
+                "updated_at": now_iso,
+            },
+            on_conflict="user_id,article_id",
+        )
         .execute()
     )
-    saved = (
-        supabase_anon.table("articles")
-        .select(article_fields)
-        .eq("url", url)
-        .limit(1)
-        .execute()
-    )
-    saved_rows = getattr(saved, "data", None) or []
+    saved_rows = getattr(user_article_res, "data", None) or []
     if not saved_rows:
-        raise RuntimeError("記事を保存できませんでした")
-    return saved_rows[0]
+        raise RuntimeError("ユーザーの記事ステータスを保存できませんでした")
 
+    # 呼び出し元が使いやすいように articles の情報と status を合体して返す
+    return {
+        **article,
+        "status": saved_rows[0]["status"],
+        "updated_at": saved_rows[0]["updated_at"],
+    }
 
 def update_article_title(article_id: int, title: str) -> Dict[str, Any] | None:
     """Update an article title and invalidate its embedding for later rebuilding."""
@@ -150,21 +158,27 @@ def get_top_scored_articles(limit: int = 100, unhandled_only: bool = True) -> Li
     return get_articles(limit=limit, unhandled_only=unhandled_only)
 
 
-def get_important_articles() -> List[Dict[str, Any]]:
+def get_important_articles(db: Client, user_id: str) -> List[Dict[str, Any]]:
     try:
         response = (
-            supabase_anon.table("articles")
-            .select("*")
-            .eq("save_type", "important")
-            .order("created_at", desc=True)
+            db.table("user_articles")
+            .select("status, updated_at, articles(*)")
+            .eq("user_id", user_id)
+            .eq("status", "important")
+            .order("updated_at", desc=True)
             .execute()
         )
-        return response.data or []
+        rows = response.data or []
+        result = []
+        for row in rows:
+            article = row.get("articles")
+            if article:
+                article["status"] = row["status"]
+                result.append(article)
+        return result
     except Exception as e:
         print(f"重要記事取得時にエラーが発生しました: {e}")
         return []
-
-
 
 
 def update_article_user_state(

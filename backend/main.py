@@ -1,11 +1,11 @@
 import os
 from typing import List, Dict, Any, Literal
 from urllib.parse import urlparse
-
+from database import create_user_supabase_client, supabase_anon
 from dotenv import load_dotenv  
 load_dotenv()
 
-from fastapi import FastAPI,Header, HTTPException, Query
+from fastapi import FastAPI,Header,Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -31,6 +31,10 @@ from crud import (
 )
 from rss import get_news
 from qiita import get_qiita_article_by_url, search_qiita_articles
+
+from dataclasses import dataclass
+from supabase import Client
+from database import supabase_anon, create_user_supabase_client
 
 app = FastAPI(title="IT News & RAG Research API")
 
@@ -89,12 +93,51 @@ class UserContextResponse(BaseModel):
     interests:str
     current_actions:str
     worries:str
+
+@dataclass
+class AuthContext:
+    user_id: str
+    db: Client
+
+def get_auth_context(authorization: str = Header(...)) -> AuthContext:
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="認証ヘッダーが不正です")
+
+    token = authorization.removeprefix("Bearer ")
+    try:
+        user_res = supabase_anon.auth.get_user(token)
+        if not user_res or not user_res.user:
+            raise HTTPException(status_code=401, detail="ユーザーが見つかりません")
+        
+        user_db = create_user_supabase_client(token)
+        return AuthContext(user_id=user_res.user.id, db=user_db)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=401, detail="トークンの検証に失敗しました")
+    
 # --- エンドポイント ---
 
 @app.get("/api/news")
 def get_news_endpoint():
     """RSS記事を取得し、未ベクトル化記事を自動インデックス化する"""
     return get_news(auto_vectorize=True)
+
+
+
+def get_current_user_id(authorization: str = Header(...)) -> str:
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="認証ヘッダーが不正です")
+    
+    token = authorization.removeprefix("Bearer ")
+    try:
+        # Supabase Auth にトークンを渡してユーザー情報を取得
+        user_response = supabase_anon.auth.get_user(token)
+        if not user_response or not user_response.user:
+            raise HTTPException(status_code=401, detail="ユーザーが見つかりません")
+        return user_response.user.id
+    except Exception:
+        raise HTTPException(status_code=401, detail="トークンの検証に失敗しました")
 
 
 @app.post("/api/fetch-rss")
@@ -145,45 +188,47 @@ def get_articles_endpoint(
 
 
 @app.get("/api/articles/important")
-def get_important_articles_endpoint():
+def get_important_articles_endpoint(auth: AuthContext = Depends(get_auth_context)):
     try:
-        articles = get_important_articles()
+        articles = get_important_articles(auth.db, auth.user_id)
         return {"count": len(articles), "articles": articles}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"重要記事の取得に失敗しました: {e}")
 
-
+    
 @app.post("/api/articles/save-url")
-def save_article_url_endpoint(body: SaveArticleUrlRequest):
-    """ユーザーが入力したURLを保存記事に追加する"""
-    url = body.url.strip()
-    parsed = urlparse(url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.hostname
-        or parsed.username
-        or parsed.password
-    ):
-        raise HTTPException(status_code=422, detail="有効な http または https の記事URLを入力してください")
+# def save_article_url_endpoint(body: SaveArticleUrlRequest):
+#     """ユーザーが入力したURLを保存記事に追加する"""
+#     url = body.url.strip()
+#     parsed = urlparse(url)
+#     if (
+#         parsed.scheme not in {"http", "https"}
+#         or not parsed.hostname
+#         or parsed.username
+#         or parsed.password
+#     ):
+#         raise HTTPException(status_code=422, detail="有効な http または https の記事URLを入力してください")
 
-    title = url
-    if parsed.hostname.lower() in {"qiita.com", "www.qiita.com"}:
-        try:
-            title = get_qiita_article_by_url(url)["title"] or url
-        except Exception:
-            title = url
-    try:
-        article = save_article_url_as_important(url, title)
-        # 保存時に自動でベクトル化を試行
-        try:
-            embed_text = build_article_embedding_text(article)
-            if embed_text.strip():
-                save_article_embedding(article["id"], create_embedding(embed_text))
-        except Exception as embed_err:
-            print(f"個別URL保存時のベクトル化エラー（続行）: {embed_err}")
-        return {"article": article}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"記事URLの保存に失敗しました: {e}")
+#     title = url
+#     if parsed.hostname.lower() in {"qiita.com", "www.qiita.com"}:
+#         try:
+#             title = get_qiita_article_by_url(url)["title"] or url
+#         except Exception:
+#             title = url
+#     try:
+#         article = save_article_url_as_important(url, title)
+#         # 保存時に自動でベクトル化を試行
+#         try:
+#             embed_text = build_article_embedding_text(article)
+#             if embed_text.strip():
+#                 save_article_embedding(article["id"], create_embedding(embed_text))
+#         except Exception as embed_err:
+#             print(f"個別URL保存時のベクトル化エラー（続行）: {embed_err}")
+#         return {"article": article}
+#     except Exception as e:
+#         raise HTTPException(status_code=500, detail=f"記事URLの保存に失敗しました: {e}")
 
 
 @app.patch("/api/articles/{article_id}/title")
